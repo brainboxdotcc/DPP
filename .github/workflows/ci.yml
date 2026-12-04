@@ -229,9 +229,6 @@ jobs:
           - build_type: Release
             suffix: release
             pkg_name: dpp
-          - build_type: Debug
-            suffix: debug
-            pkg_name: dpp_dbg
     defaults:
       run:
         shell: cpa.sh {0}
