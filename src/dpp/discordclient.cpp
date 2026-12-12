@@ -19,6 +19,7 @@
  * limitations under the License.
  *
  ************************************************************************************/
+#include <chrono>
 #include <string>
 #include <fstream>
 #include <dpp/exception.h>
@@ -413,6 +414,11 @@ void discord_client::one_second_timer()
 {
 	websocket_client::one_second_timer();
 
+	/* heartbeat_interval is in milliseconds, the time_t fields in seconds: compare them as durations */
+	using namespace std::chrono;
+	const milliseconds interval{heartbeat_interval};
+	const seconds since_ack{time(nullptr) - this->last_heartbeat_ack};
+
 	/* This all only triggers if we are connected (have completed websocket, and received READY or RESUMED) */
 	if (this->is_connected()) {
 
@@ -420,10 +426,10 @@ void discord_client::one_second_timer()
 		 * This can happen to TCP connections which is why we have heartbeats in the first place.
 		 * Miss two ACKS, forces a reconnection.
 		 */
-		if ((time(nullptr) - this->last_heartbeat_ack) > heartbeat_interval * 2) {
+		if (interval > 0ms && since_ack > interval * 2) {
 			log(dpp::ll_warning, "Missed heartbeat ACK, forcing reconnection to session " + sessionid);
 			message_queue.clear();
-			close_socket(sfd);
+			this->close();
 			return;
 		}
 
@@ -449,7 +455,7 @@ void discord_client::one_second_timer()
 		 */
 		if (this->heartbeat_interval && this->last_seq) {
 			/* Check if we're due to emit a heartbeat */
-			if (time(nullptr) > last_heartbeat + ((heartbeat_interval / 1000.0) * 0.75)) {
+			if (duration<double>(time(nullptr) - last_heartbeat) > duration<double>(interval) * 0.75) {
 				last_ping_message = jsonobj_to_string(json({{"op", ft_heartbeat}, {"d", last_seq}}));
 				queue_message(last_ping_message, true);
 				last_heartbeat = time(nullptr);
