@@ -120,6 +120,7 @@ enum channel_type : uint8_t {
  */
 enum channel_flags : uint16_t {
 	/* Note that bits 1 to 4 are used for the channel type mask */
+	
 	/**
 	 * @brief NSFW Gated Channel
 	 */
@@ -151,6 +152,11 @@ enum channel_flags : uint16_t {
 	 * @brief When set hides the embedded media download options. Available only for media channels
 	 */
 	c_hide_media_download_options = 0b0001000000000000,
+
+	/**
+	 * @brief This channel’s metadata has been obfuscated because the current user cannot view it. Only ever set on channels received over the Gateway; the HTTP API never sets this flag.
+	 */
+	c_channel_obfuscated = 0b0010000000000000
 };
 
 /**
@@ -470,7 +476,7 @@ public:
 	/**
 	 * @brief Flags bitmap (dpp::channel_flags)
 	 */
-	uint16_t flags;
+	uint32_t flags;
 
 	/**
 	 * @brief Maximum user limit for voice channels (0-99)

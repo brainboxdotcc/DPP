@@ -81,3 +81,4 @@
 #include <dpp/socket_listener.h>
 #include <dpp/http_server.h>
 #include <dpp/discord_webhook_server.h>
+#include <dpp/capabilities.h>

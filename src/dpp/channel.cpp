@@ -38,6 +38,7 @@ enum discord_channel_flags {
 	dc_pinned_thread = 1 << 1,
 	dc_require_tag =   1 << 4,
 	dc_hide_media_download_options = 1 << 15,
+	dc_channel_obfuscated = 1 << 17
 };
 
 permission_overwrite::permission_overwrite() : id(0), allow(0), deny(0), type(0) {}
@@ -368,10 +369,11 @@ channel& channel::fill_from_json_impl(json* j) {
 	uint16_t forum_layout = int16_not_null(j, "default_forum_layout");
 	this->flags |= ((forum_layout << 9) & DEFAULT_FORUM_LAYOUT_MASK);
 
-	uint8_t dflags = int8_not_null(j, "flags");
+	uint32_t dflags = int32_not_null(j, "flags");
 	this->flags |= (dflags & dc_pinned_thread) ? dpp::c_pinned_thread : 0;
 	this->flags |= (dflags & dc_require_tag) ? dpp::c_require_tag : 0;
 	this->flags |= (dflags & dc_hide_media_download_options) ? dpp::c_hide_media_download_options : 0;
+	this->flags |= (dflags & dc_channel_obfuscated) ? dpp::c_channel_obfuscated : 0;
 
 	uint8_t vqm = int8_not_null(j, "video_quality_mode");
 	if (vqm == 2) {
