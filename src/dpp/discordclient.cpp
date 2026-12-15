@@ -423,7 +423,7 @@ void discord_client::one_second_timer()
 		if ((time(nullptr) - this->last_heartbeat_ack) > (heartbeat_interval / 1000.0) * 2) {
 			log(dpp::ll_warning, "Missed heartbeat ACK, forcing reconnection to session " + sessionid);
 			message_queue.clear();
-			close_socket(sfd);
+			this->close();
 			return;
 		}
 
