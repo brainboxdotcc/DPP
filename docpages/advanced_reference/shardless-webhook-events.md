@@ -63,7 +63,6 @@ There are advantages and disadvantages to a shardless webhook bot, the main ones
 </td>
 <td>
 ❎ Only slash commands and other components interactions can be used as entry points to the bot. Other events do not fire. <br>
-❎ Special consideration needs to be given to request/response flow. <br>
 ❎ Without shards you don't have cache, so must rely entirely on resolved data and API calls. <br>
 </td>
 </tr>
@@ -71,7 +70,7 @@ There are advantages and disadvantages to a shardless webhook bot, the main ones
 
 ## Creating the Discord bot
 
-The first step is actually the easiest; enabling websocket event support in D++ is as simple as one method call, and specific parameters when initialising the cluster.bot
+The first step is actually the easiest; enabling webhook event support in D++ is as simple as one method call, and specific parameters when initialising the cluster.
 
 Please see the example below:
 
@@ -79,7 +78,22 @@ Please see the example below:
 
 Note that you can get the public key from your application settings in the Discord Developer Portal. It is **not** your bot token!
 
-\warning It is important that if your bot works via webhook events, you do not delay in responding. You must respond as fast as possible to the request, with an `event.reply()`. You can always acknowledge the response with `event.thinking()` and edit the interaction later, but this must be done in a separate flow, NOT within the slashcommand event. This is because when you are in the event handler you are directly building a HTTP response that is directly sent back to Discord in an established HTTP request. You can follow up with other API calls if you wish later on. Each request is placed into D++'s thread pool, so you don't have to worry too much about blocking for a little while but remember users expect snappy responses and Discord have a 3 second hard limit on replies!
+\warning Discord requires an initial interaction response within 3 seconds, regardless of whether the interaction is received via a shard or a webhook. If your handler needs longer, acknowledge the interaction with `event.thinking()` or `co_await event.co_thinking()` and edit the original response later.
+
+### Using coroutines
+
+Coroutine based interaction handlers work with both shards and reverse webhooks. You can suspend within the event handler before replying, or acknowledge the interaction and continue processing within the same handler. There is no need to use a separate callback or thread specifically for webhook interactions.
+
+For example, replace the slash command handler above with:
+
+```cpp
+bot.on_slashcommand([&bot](const dpp::slashcommand_t& event) -> dpp::task<void> {
+	co_await bot.co_sleep(1);
+	co_await event.co_reply("hello to you too");
+});
+```
+
+The HTTP response is sent when you reply to or acknowledge the interaction, rather than waiting for the coroutine to finish. Existing callback based handlers continue to work, including in builds with `DPP_NO_CORO`.
 
 ## Setting Up a reverse proxy to route to your bot
 
