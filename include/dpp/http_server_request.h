@@ -32,6 +32,7 @@
 #include <dpp/httpsclient.h>
 #include <climits>
 #include <memory>
+#include <mutex>
 
 namespace dpp {
 
@@ -77,6 +78,24 @@ class DPP_EXPORT http_server_request : public ssl_connection, public std::enable
 	 * A request is handled once, however much more the client sends after it.
 	 */
 	bool handler_queued{false};
+
+	/** @brief Serialises response submission and socket closure. */
+	std::mutex response_mutex;
+
+	/** @brief True if the handler will submit its response asynchronously. */
+	bool response_deferred{false};
+
+	/** @brief True once a response has been submitted. */
+	bool response_submitted{false};
+
+	/** @brief True once the connection has been closed. */
+	bool response_closed{false};
+
+	/**
+	 * @brief Submit the response with response_mutex held.
+	 * @return True if the response was queued
+	 */
+	bool submit_response();
 
 	/**
 	 * @brief Queue the handler and the response to run on the thread pool, once.
@@ -140,6 +159,15 @@ protected:
 	void generate_error(uint16_t error_code, const std::string& message);
 
 public:
+	/** @brief Disable automatic response submission when the handler returns. */
+	void defer_response();
+
+	/**
+	 * @brief Submit the response after a deferred handler has finished preparing it.
+	 * @return True if the response was queued, false if already submitted or closed.
+	 */
+	bool send_response();
+
 	/**
 	 * @brief If true the response timed out while waiting
 	 */

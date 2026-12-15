@@ -314,8 +314,10 @@ protected:
 #ifndef DPP_NO_CORO
 	/**
 	 * @brief Handle an event as a coroutine, ensuring the lifetime of the event object.
+	 * @param event Event to dispatch
+	 * @param completion Optional callback after all handlers finish
 	 */
-	dpp::job handle_coro(T event) const {
+	dpp::job handle_coro(T event, std::function<void()> completion = {}) const {
 		if (warning) {
 			warning(event);
 		}
@@ -339,6 +341,9 @@ protected:
 
 		for (dpp::task<void>& t : tasks) {
 			co_await t; // keep the event object alive until all tasks finished
+		}
+		if (completion) {
+			completion();
 		}
 	}
 
@@ -469,6 +474,22 @@ public:
 		handle(std::move(event));
 #endif
 	};
+
+	/**
+	 * @brief Dispatch an event and notify when all handlers have completed.
+	 * @param event Event to dispatch
+	 * @param completion Completion callback
+	 */
+	void call_with_completion(const T& event, std::function<void()> completion) const {
+#ifndef DPP_NO_CORO
+		handle_coro(event, std::move(completion));
+#else
+		handle(event);
+		if (completion) {
+			completion();
+		}
+#endif
+	}
 
 #ifndef DPP_NO_CORO
 	/**

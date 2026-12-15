@@ -87,7 +87,32 @@ void interaction_create::handle(discord_client* client, json &j, const std::stri
 	internal_handle_interaction(client->creator, client->shard_id, j["d"], raw, false);
 }
 
+/**
+ * @brief Dispatch a webhook event, retaining its response state until handlers finish.
+ * @param router Event router
+ * @param event Interaction event
+ * @param completion Initial response callback
+ * @return Immediate response, if available
+ */
+template<typename T>
+static std::string dispatch_webhook(event_router_t<T>& router, T& event, const std::function<bool(const std::string&)>& completion) {
+	event.from_webhook = true;
+	event.set_response_callback(completion);
+	if (completion) {
+		router.call_with_completion(event, [event]() {
+			event.set_queued_response(event.get_queued_response());
+		});
+	} else {
+		router.call(event);
+	}
+	return event.get_queued_response();
+}
+
 std::string internal_handle_interaction(cluster* creator, uint16_t shard_id, json &d, const std::string &raw, bool from_webhook) {
+	return internal_handle_interaction_async(creator, shard_id, d, raw, from_webhook, {});
+}
+
+std::string internal_handle_interaction_async(cluster* creator, uint16_t shard_id, json &d, const std::string &raw, bool from_webhook, std::function<bool(const std::string&)> completion) {
 	dpp::interaction i;
 	/* We must set here because we cant pass it through the nlohmann from_json() */
 	i.cache_policy = creator->cache_policy;
@@ -107,9 +132,7 @@ std::string internal_handle_interaction(cluster* creator, uint16_t shard_id, jso
 				mcm.command = i;
 				mcm.set_message(i.resolved.messages.begin()->second);
 				if (from_webhook) {
-					mcm.from_webhook = true;
-					creator->on_message_context_menu.call(mcm);
-					return mcm.get_queued_response();
+					return dispatch_webhook(creator->on_message_context_menu, mcm, completion);
 				} else {
 					creator->queue_work(1, [creator, mcm]() {
 						creator->on_message_context_menu.call(mcm);
@@ -123,9 +146,7 @@ std::string internal_handle_interaction(cluster* creator, uint16_t shard_id, jso
 				ucm.command = i;
 				ucm.set_user(i.resolved.users.begin()->second);
 				if (from_webhook) {
-					ucm.from_webhook = true;
-					creator->on_user_context_menu.call(ucm);
-					return ucm.get_queued_response();
+					return dispatch_webhook(creator->on_user_context_menu, ucm, completion);
 				} else {
 					creator->queue_work(1, [creator, ucm]() {
 						creator->on_user_context_menu.call(ucm);
@@ -136,9 +157,7 @@ std::string internal_handle_interaction(cluster* creator, uint16_t shard_id, jso
 			dpp::slashcommand_t sc(creator, shard_id, raw);
 			sc.command = i;
 			if (from_webhook) {
-				sc.from_webhook = true;
-				creator->on_slashcommand.call(sc);
-				return sc.get_queued_response();
+				return dispatch_webhook(creator->on_slashcommand, sc, completion);
 			} else {
 				creator->queue_work(1, [creator, sc]() {
 					creator->on_slashcommand.call(sc);
@@ -154,9 +173,7 @@ std::string internal_handle_interaction(cluster* creator, uint16_t shard_id, jso
 			dpp::interaction_create_t ic(creator, shard_id, raw);
 			ic.command = i;
 			if (from_webhook) {
-				ic.from_webhook = true;
-				creator->on_interaction_create.call(ic);
-				return ic.get_queued_response();
+				return dispatch_webhook(creator->on_interaction_create, ic, completion);
 			} else {
 				creator->queue_work(1, [creator, ic]() {
 					creator->on_interaction_create.call(ic);
@@ -177,9 +194,7 @@ std::string internal_handle_interaction(cluster* creator, uint16_t shard_id, jso
 				}
 			}
 			if (from_webhook) {
-				fs.from_webhook = true;
-				creator->on_form_submit.call(fs);
-				return fs.get_queued_response();
+				return dispatch_webhook(creator->on_form_submit, fs, completion);
 			} else {
 				creator->queue_work(1, [creator, fs]() {
 					creator->on_form_submit.call(fs);
@@ -195,9 +210,7 @@ std::string internal_handle_interaction(cluster* creator, uint16_t shard_id, jso
 			fill_options(d["data"]["options"], ac.options);
 			ac.command = i;
 			if (from_webhook) {
-				ac.from_webhook = true;
-				creator->on_autocomplete.call(ac);
-				return ac.get_queued_response();
+				return dispatch_webhook(creator->on_autocomplete, ac, completion);
 			} else {
 				creator->queue_work(1, [creator, ac]() {
 					creator->on_autocomplete.call(ac);
@@ -213,9 +226,7 @@ std::string internal_handle_interaction(cluster* creator, uint16_t shard_id, jso
 				ic.custom_id = bi.custom_id;
 				ic.component_type = bi.component_type;
 				if (from_webhook) {
-					ic.from_webhook = true;
-					creator->on_button_click.call(ic);
-					return ic.get_queued_response();
+					return dispatch_webhook(creator->on_button_click, ic, completion);
 				} else {
 					creator->queue_work(1, [creator, ic]() {
 						creator->on_button_click.call(ic);
@@ -232,9 +243,7 @@ std::string internal_handle_interaction(cluster* creator, uint16_t shard_id, jso
 				ic.component_type = bi.component_type;
 				ic.values = bi.values;
 				if (from_webhook) {
-					ic.from_webhook = true;
-					creator->on_select_click.call(ic);
-					return ic.get_queued_response();
+					return dispatch_webhook(creator->on_select_click, ic, completion);
 				} else {
 					creator->queue_work(1, [creator, ic]() {
 						creator->on_select_click.call(ic);
@@ -244,6 +253,9 @@ std::string internal_handle_interaction(cluster* creator, uint16_t shard_id, jso
 		}
 	}
 	/* The default is a PONG response if not handled */
+	if (completion && from_webhook) {
+		completion("{\"type\":1}");
+	}
 	return "{\"type\":1}";
 }
 
