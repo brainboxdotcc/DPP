@@ -426,7 +426,7 @@ void ssl_connection::on_read(socket fd, const struct socket_events& ev) {
 			case SSL_ERROR_ZERO_RETURN:
 				/* End of data */
 				SSL_shutdown(ssl->ssl);
-				close_socket(sfd);
+				throw dpp::connection_exception("TLS connection closed by peer");
 				return;
 			case SSL_ERROR_WANT_READ: {
 				socket_events se{ev};
