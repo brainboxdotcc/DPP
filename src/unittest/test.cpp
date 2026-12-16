@@ -95,6 +95,27 @@ int main() {\n\
 ```\n\
 Markdown lol ||spoiler|| ~~strikethrough~~ `small *code* block`\n";
 
+		set_test(WEBHOOK_RESPONSE_STATE, false);
+		{
+			dpp::interaction_create_t first;
+			dpp::interaction_create_t second;
+			std::string delivered;
+			unsigned int deliveries = 0;
+			first.set_response_callback([&](const std::string& response) {
+				delivered = response;
+				++deliveries;
+				return true;
+			});
+			auto copy = first;
+			std::thread worker([copy]() {
+				copy.set_queued_response("first");
+			});
+			second.set_queued_response("second");
+			worker.join();
+			first.set_queued_response("duplicate");
+			set_test(WEBHOOK_RESPONSE_STATE, deliveries == 1 && delivered == "first" && first.get_queued_response() == "first" && second.get_queued_response() == "second");
+		}
+
 		set_test(COMPARISON, false);
 		dpp::user u1;
 		dpp::user u2;

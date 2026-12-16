@@ -38,6 +38,10 @@ int main() {
 		dpp::cluster bot(t, 0, dpp::NO_SHARDS, 1, 1, false, dpp::cache_policy::cpol_none);
 		dpp::http_server *server1{nullptr}, *server2{nullptr};
 
+#ifndef DPP_NO_CORO
+		dpp::http_server* coroutine_server{nullptr};
+#endif
+
 		bot.on_log([&](const dpp::log_t& log) {
 			std::cout << "[" << dpp::utility::current_date_time() << "] " << dpp::utility::loglevel(log.severity) << ": " << log.message << std::endl;
 		});
@@ -53,12 +57,27 @@ int main() {
 				respond(*request);
 			}, "../../testdata/localhost.key", "../../testdata/localhost.pem");
 
+#ifndef DPP_NO_CORO
+			/* A suspended HTTP handler, including concurrent requests with different paths. */
+			coroutine_server = new dpp::http_server(&bot, "0.0.0.0", 3012, [&bot](dpp::http_server_request* request) -> dpp::task<void> {
+				co_await bot.co_sleep(1);
+				request->set_status(200).set_response_header("Content-Type", "text/plain").set_response_body(request->get_path());
+			});
+#endif
+
 			/* A discord interactions endpoint on port 3010 */
 			bot.enable_webhook_server(getenv("DPP_PUBLIC_KEY"), "0.0.0.0", 3010);
 		});
+#ifndef DPP_NO_CORO
+		bot.on_slashcommand([&](const dpp::slashcommand_t& event) -> dpp::task<void> {
+			co_await bot.co_sleep(1);
+			co_await event.co_reply("hello");
+		});
+#else
 		bot.on_slashcommand([&](const dpp::slashcommand_t& event) {
 			event.reply("hello");
 		});
+#endif
 
 		bot.start(dpp::st_wait);
 	}
