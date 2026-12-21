@@ -293,8 +293,10 @@ protected:
 
 	/**
 	 * @brief Handle an event. This function should only be used without coro enabled, otherwise use handle_coro.
+	 * @param event Event to dispatch
+	 * @param completion Optional callback after all handlers finish
 	 */
-	void handle(const T& event) const {
+	void handle(const T& event, std::function<void()> completion = {}) const {
 		if (warning) {
 			warning(event);
 		}
@@ -309,6 +311,10 @@ protected:
 				}
 			}
 		};
+		l.unlock();
+		if (completion) {
+			completion();
+		}
 	}
 
 #ifndef DPP_NO_CORO
@@ -484,10 +490,20 @@ public:
 #ifndef DPP_NO_CORO
 		handle_coro(event, std::move(completion));
 #else
-		handle(event);
-		if (completion) {
-			completion();
-		}
+		handle(event, std::move(completion));
+#endif
+	}
+
+	/**
+	 * @brief Dispatch an event and notify when all handlers have completed.
+	 * @param event Event to dispatch
+	 * @param completion Completion callback
+	 */
+	void call_with_completion(T&& event, std::function<void()> completion) const {
+#ifndef DPP_NO_CORO
+		handle_coro(std::move(event), std::move(completion));
+#else
+		handle(std::move(event), std::move(completion));
 #endif
 	}
 
