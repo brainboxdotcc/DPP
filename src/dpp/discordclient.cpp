@@ -74,10 +74,11 @@ discord_client::discord_client(discord_client &old)
 	  ready(false),
 	  last_heartbeat_ack(time(nullptr)),
 	  protocol(old.protocol),
-	  connecting_voice_channels(std::move(old.connecting_voice_channels)),
 	  resume_gateway_url(old.resume_gateway_url)
 {
-	for (auto& [shard_id, vconn] : connecting_voice_channels) {
+	std::unique_lock lock(old.voice_mutex);
+	connecting_voice_channels = std::move(old.connecting_voice_channels);
+	for (auto& [guild_id, vconn] : connecting_voice_channels) {
 		vconn->reassign_owner(this);
 	}
 }
@@ -419,10 +420,10 @@ void discord_client::one_second_timer()
 		 * This can happen to TCP connections which is why we have heartbeats in the first place.
 		 * Miss two ACKS, forces a reconnection.
 		 */
-		if ((time(nullptr) - this->last_heartbeat_ack) > heartbeat_interval * 2) {
+		if ((time(nullptr) - this->last_heartbeat_ack) > (heartbeat_interval / 1000.0) * 2) {
 			log(dpp::ll_warning, "Missed heartbeat ACK, forcing reconnection to session " + sessionid);
 			message_queue.clear();
-			close_socket(sfd);
+			this->close();
 			return;
 		}
 
@@ -483,7 +484,7 @@ uint64_t discord_client::get_member_count() {
 		if (gp->shard_id == this->shard_id) {
 			if (creator->cache_policy.user_policy == dpp::cp_aggressive) {
 				/* We can use actual member count if we are using full user caching */
-				total += gp->members.size();
+				total += gp->members.read([](const auto& members) { return members.size(); });
 			} else {
 				/* Otherwise we use approximate guild member counts from guild_create */
 				total += gp->member_count;
