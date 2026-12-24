@@ -57,7 +57,11 @@ module;
 #include <dpp/export.h>
 #include <dpp/compat.h>
 
-#include <nlohmann/json.hpp>
+#ifdef DPP_USE_EXTERNAL_JSON
+	#include <nlohmann/json.hpp>
+#else
+	#include <json.hpp>
+#endif
 
 export module dpp;
 
