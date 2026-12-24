@@ -484,6 +484,13 @@ if (NOT BUILD_SHARED_LIBS)
 		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
 		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include/dpp>
 	)
+
+	if (NOT DPP_USE_EXTERNAL_JSON)
+		target_include_directories(dppstatic PUBLIC
+			$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../nlohmann>
+		)
+	endif()
+
 	target_compile_definitions(dppstatic PUBLIC $<TARGET_PROPERTY:dpp,INTERFACE_COMPILE_DEFINITIONS>)
 endif()
 
