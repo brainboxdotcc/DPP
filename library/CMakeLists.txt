@@ -601,7 +601,7 @@ if(DPP_INSTALL)
 		install(TARGETS dpp LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib)
 		install(DIRECTORY ../include/ DESTINATION ${CMAKE_INSTALL_PREFIX}/include)
 		if (NOT DPP_USE_EXTERNAL_JSON)
-			install(DIRECTORY ../nlohmann/ DESTINATION ${CMAKE_INSTALL_PREFIX}/nlohmann)
+			install(DIRECTORY ../nlohmann/ DESTINATION ${CMAKE_INSTALL_PREFIX}/include)
 		endif()
 	endif()
 
