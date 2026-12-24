@@ -271,6 +271,12 @@ foreach (fullmodname ${subdirlist})
 		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include/dpp>
 	)
 
+	if (NOT DPP_USE_EXTERNAL_JSON)
+		target_include_directories(${modname} PUBLIC
+			$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../nlohmann>
+		)
+	endif()
+
 	if (HAVE_VOICE)
 		# mlspp headers are only needed to compile D++'s own voice/DAVE sources.
 		# Keep them PRIVATE and build-tree-only so their absolute paths never leak

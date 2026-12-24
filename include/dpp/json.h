@@ -19,11 +19,7 @@
  * limitations under the License.
  *
  ************************************************************************************/
-#ifdef DPP_USE_EXTERNAL_JSON
-	#include <nlohmann/json.hpp>
-#else
-	#include <dpp/nlohmann/json.hpp>
-#endif
+#include <nlohmann/json.hpp>
 
 namespace dpp {
 
