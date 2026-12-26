@@ -1,20 +1,23 @@
 version: 2
-updates:
-  - package-ecosystem: "gitsubmodule"
-    directory: "/"
-    schedule:
-      interval: "monthly"
-    target-branch: "dev"
-    allow:
-      - dependency-name: "doxygen-awesome-css"
-  - package-ecosystem: "docker"
-    directory: "/"
+
+multi-ecosystem-groups:
+  monthly-dependencies:
     schedule:
       interval: "monthly"
     target-branch: "dev"
 
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: monthly
-    target-branch: "dev"
+updates:
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    patterns: ["doxygen-awesome-css"]
+    multi-ecosystem-group: "monthly-dependencies"
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    patterns: ["*"]
+    multi-ecosystem-group: "monthly-dependencies"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    patterns: ["*"]
+    multi-ecosystem-group: "monthly-dependencies"

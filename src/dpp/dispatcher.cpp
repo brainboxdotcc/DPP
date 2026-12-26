@@ -31,8 +31,6 @@
 
 namespace dpp {
 
-thread_local std::string queued_response;
-
 event_dispatch_t::event_dispatch_t(dpp::cluster* creator, uint32_t shard_id, const std::string& raw) : raw_event(raw), shard(shard_id), owner(creator) {}
 
 event_dispatch_t::event_dispatch_t(dpp::cluster* creator, uint32_t shard_id, std::string&& raw) : raw_event(std::move(raw)), shard(shard_id), owner(creator) {}
@@ -140,11 +138,7 @@ confirmation_callback_t interaction_create_t::success() const {
 
 void interaction_create_t::reply(interaction_response_type t, const message& m, command_completion_event_t callback) const {
 	if (from_webhook) {
-		set_queued_response(dpp::interaction_response(t, m).build_json());
-		if (callback) {
-			/* This always succeeds, because we don't have to perform an API call */
-			callback(success());
-		}
+		webhook_reply(dpp::interaction_response(t, m).build_json(), callback);
 	} else {
 		owner->interaction_response_create(this->command.id, this->command.token, dpp::interaction_response(t, m), std::move(callback));
 	}
@@ -152,11 +146,7 @@ void interaction_create_t::reply(interaction_response_type t, const message& m, 
 
 void interaction_create_t::reply(const message& m, command_completion_event_t callback) const {
 	if (from_webhook) {
-                set_queued_response(dpp::interaction_response(ir_channel_message_with_source, m).build_json());
-		if (callback) {
-			/* This always succeeds, because we don't have to perform an API call */
-			callback(success());
-		}
+		webhook_reply(dpp::interaction_response(ir_channel_message_with_source, m).build_json(), callback);
 	} else {
 		owner->interaction_response_create(
 			this->command.id,
@@ -177,11 +167,46 @@ void interaction_create_t::thinking(bool ephemeral, command_completion_event_t c
 }
 
 void interaction_create_t::set_queued_response(const std::string& response) const {
-	queued_response = response;
+	submit_queued_response(response);
+}
+
+bool interaction_create_t::submit_queued_response(const std::string& response) const {
+	std::function<bool(const std::string&)> completion;
+	{
+		std::lock_guard lock(queued_response_state->mutex);
+		if (queued_response_state->delivered) {
+			return false;
+		}
+		queued_response_state->response = response;
+		completion = std::move(queued_response_state->completion);
+		queued_response_state->delivered = static_cast<bool>(completion);
+	}
+	return !completion || completion(response);
+}
+
+void interaction_create_t::webhook_reply(const std::string& response, const command_completion_event_t& callback) const {
+	bool submitted = submit_queued_response(response);
+	if (callback) {
+		if (submitted) {
+			callback(success());
+		} else {
+			http_request_completion_t http;
+			http.status = 400;
+			http.error = h_canceled;
+			http.body = R"({"code":0,"message":"Webhook response already submitted or connection closed","errors":{}})";
+			callback(confirmation_callback_t(owner, confirmation(), http));
+		}
+	}
+}
+
+void interaction_create_t::set_response_callback(std::function<bool(const std::string&)> completion) {
+	std::lock_guard lock(queued_response_state->mutex);
+	queued_response_state->completion = std::move(completion);
 }
 
 std::string interaction_create_t::get_queued_response() const {
-	return queued_response;
+	std::lock_guard lock(queued_response_state->mutex);
+	return queued_response_state->response;
 }
 
 void interaction_create_t::reply(command_completion_event_t callback) const {
@@ -190,11 +215,7 @@ void interaction_create_t::reply(command_completion_event_t callback) const {
 
 void interaction_create_t::dialog(const interaction_modal_response& mr, command_completion_event_t callback) const {
 	if (from_webhook) {
-                set_queued_response(mr.build_json());
-		if (callback) {
-			/* This always succeeds, because we don't have to perform an API call */
-			callback(success());
-		}
+		webhook_reply(mr.build_json(), callback);
 	} else {
 		owner->interaction_response_create(this->command.id, this->command.token, mr, std::move(callback));
 	}
