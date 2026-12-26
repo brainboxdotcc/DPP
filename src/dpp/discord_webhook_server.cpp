@@ -45,10 +45,15 @@ void discord_webhook_server::handle_request(http_server_request* request) {
 	}
 
 	json j = json::parse(request->get_request_body());
-	std::string reply_body = events::internal_handle_interaction(creator, 0, j, request->get_request_body(), true);
-
-	request->set_status(200).set_response_header("Content-Type", "application/json")
-		.set_response_body(reply_body);
+	request->defer_response();
+	std::weak_ptr<http_server_request> pending = request->shared_from_this();
+	events::internal_handle_interaction_async(creator, 0, j, request->get_request_body(), true, [pending](const std::string& reply_body) {
+		if (auto response = pending.lock()) {
+			response->set_status(200).set_response_header("Content-Type", "application/json").set_response_body(reply_body);
+			return response->send_response();
+		}
+		return false;
+	});
 }
 
 }

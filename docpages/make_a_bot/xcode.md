@@ -4,6 +4,18 @@
 
 To create a bot with Xcode, follow the steps below to create a *working skeleton project you can build upon*.
 
+If you prefer a video tutorial, you can watch the video below! Otherwise, scroll past and keep reading!
+
+## Video Tutorial
+
+\htmlonly
+
+<iframe width="560" height="315" src="https://www.youtube.com/embed/yvDqT77NOB8" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+
+\endhtmlonly
+
+## Text Tutorial
+
 1. Make sure you have Xcode downloaded, along with the developer command tools (for AppleClang).
 2. Clone the [template project](https://github.com/Jaskowicz1/mac-bot-template/). **Make sure you download the entire project and not just the .cpp file.**
 3. Open Xcode, hit "Open Existing Project" or "File"->"Open", navigate to the template folder and open the .xcodeproj file. You can also double click the file in Finder.
