@@ -60,7 +60,7 @@ module;
 #ifdef DPP_USE_EXTERNAL_JSON
 	#include <nlohmann/json.hpp>
 #else
-	#include <dpp/nlohmann/json.hpp>
+	#include <json.hpp>
 #endif
 
 export module dpp;

@@ -271,6 +271,12 @@ foreach (fullmodname ${subdirlist})
 		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include/dpp>
 	)
 
+	if (NOT DPP_USE_EXTERNAL_JSON)
+		target_include_directories(${modname} PUBLIC
+			$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../nlohmann>
+		)
+	endif()
+
 	if (HAVE_VOICE)
 		# mlspp headers are only needed to compile D++'s own voice/DAVE sources.
 		# Keep them PRIVATE and build-tree-only so their absolute paths never leak
@@ -478,6 +484,13 @@ if (NOT BUILD_SHARED_LIBS)
 		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
 		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include/dpp>
 	)
+
+	if (NOT DPP_USE_EXTERNAL_JSON)
+		target_include_directories(dppstatic PUBLIC
+			$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../nlohmann>
+		)
+	endif()
+
 	target_compile_definitions(dppstatic PUBLIC $<TARGET_PROPERTY:dpp,INTERFACE_COMPILE_DEFINITIONS>)
 endif()
 
@@ -576,6 +589,9 @@ if(DPP_INSTALL)
 		include(GNUInstallDirs)
 		message("Library install directory at ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}")
 		install(DIRECTORY ../include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+		if (NOT DPP_USE_EXTERNAL_JSON)
+			install(DIRECTORY ../nlohmann/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+		endif()
 		message("Include files install directory at ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_INCLUDEDIR}")
 		install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} -DRUN_LDCONFIG=${RUN_LDCONFIG} -DLDCONFIG_EXECUTABLE=${LDCONFIG_EXECUTABLE} -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/PostInstall.cmake)")
 
@@ -584,6 +600,9 @@ if(DPP_INSTALL)
 	elseif(MINGW)
 		install(TARGETS dpp LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib)
 		install(DIRECTORY ../include/ DESTINATION ${CMAKE_INSTALL_PREFIX}/include)
+		if (NOT DPP_USE_EXTERNAL_JSON)
+			install(DIRECTORY ../nlohmann/ DESTINATION ${CMAKE_INSTALL_PREFIX}/include)
+		endif()
 	endif()
 
 	# Setup information for packaging and distribution
