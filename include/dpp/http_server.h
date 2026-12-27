@@ -57,6 +57,39 @@ struct DPP_EXPORT http_server : public socket_listener<http_server_request> {
 	 */
 	http_server(cluster* creator, const std::string_view address, uint16_t port, http_server_request_event handle_request, const std::string& private_key = "", const std::string& public_key = "");
 
+#ifndef DPP_NO_CORO
+private:
+	/**
+	 * @brief Keep the request and coroutine callable alive across suspension.
+	 * @param request Request being handled
+	 * @param callback Coroutine handler
+	 */
+	template<typename F>
+	static dpp::job run_request(std::shared_ptr<http_server_request> request, F callback) {
+		co_await callback(request.get());
+		request->send_response();
+	}
+
+public:
+	/**
+	 * @brief Construct an HTTP server with a coroutine request handler.
+	 * @param creator Owning cluster
+	 * @param address Address to bind to
+	 * @param port Port to listen on
+	 * @param handle_request Coroutine handler
+	 * @param private_key Private key PEM file
+	 * @param public_key Public key PEM file
+	 */
+	template<typename F>
+	requires utility::callable_returns<F, dpp::task<void>, http_server_request*>
+	http_server(cluster* creator, const std::string_view address, uint16_t port, F handle_request, const std::string& private_key = "", const std::string& public_key = "")
+		: http_server(creator, address, port, http_server_request_event([callback = std::move(handle_request)](http_server_request* request) {
+			request->defer_response();
+			run_request(request->shared_from_this(), callback);
+		}), private_key, public_key) {
+	}
+#endif
+
 	/**
 	 * @brief Emplace a new request into the connection pool
 	 * @param newfd file descriptor of new request
