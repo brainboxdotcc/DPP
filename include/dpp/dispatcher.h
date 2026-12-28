@@ -38,6 +38,8 @@
 #include <dpp/auditlog.h>
 #include <dpp/entitlement.h>
 #include <functional>
+#include <memory>
+#include <mutex>
 #include <variant>
 #include <dpp/voice_channel_effect.h>
 #include <exception>
@@ -72,6 +74,17 @@ using command_completion_event_t = std::function<void(const confirmation_callbac
  */
 namespace events {
 	std::string DPP_EXPORT internal_handle_interaction(cluster* creator, uint16_t shard_id, json &d, const std::string &raw, bool from_webhook);
+	/**
+	 * @brief Dispatch an interaction with asynchronous webhook response delivery.
+	 * @param creator Owning cluster
+	 * @param shard_id Shard ID
+	 * @param d Interaction JSON
+	 * @param raw Raw event JSON
+	 * @param from_webhook True for webhook interactions
+	 * @param completion Callback receiving the initial response
+	 * @return Immediate response, if available
+	 */
+	std::string DPP_EXPORT internal_handle_interaction_async(cluster* creator, uint16_t shard_id, json &d, const std::string &raw, bool from_webhook, std::function<bool(const std::string&)> completion);
 }
 
 /** @brief Base event parameter struct.
@@ -517,12 +530,47 @@ struct DPP_EXPORT interaction_create_t : public event_dispatch_t {
 	 */
 	bool from_webhook{false};
 
+private:
+	/** @brief Response state shared by copies of this interaction. */
+	struct response_state {
+		/** @brief Protects response state across event copies. */
+		std::mutex mutex;
+		/** @brief Initial response JSON. */
+		std::string response;
+		/** @brief Delivers the response to the HTTP connection. */
+		std::function<bool(const std::string&)> completion;
+		/** @brief True once delivery has been attempted. */
+		bool delivered{false};
+	};
+
+	/** @brief Shared initial response state. */
+	std::shared_ptr<response_state> queued_response_state{std::make_shared<response_state>()};
+
+	/**
+	 * @brief Queue the initial response and report whether submission succeeded.
+	 * @param response Response JSON
+	 * @return True if accepted for delivery
+	 */
+	bool submit_queued_response(const std::string& response) const;
+
+	/**
+	 * @brief Submit a webhook reply and invoke its completion callback.
+	 * @param response Response JSON
+	 * @param callback User completion callback
+	 */
+	void webhook_reply(const std::string& response, const command_completion_event_t& callback) const;
+
+public:
+	/**
+	 * @brief Set the webhook response delivery callback before dispatch.
+	 * @param completion Callback receiving the initial response
+	 */
+	void set_response_callback(std::function<bool(const std::string&)> completion);
+
 	/**
 	 * @brief If this interaction is created from a webhook server,
 	 * it fills this value with a JSON string which is sent as the HTTP response.
-	 * This is thread local so that it is preserved when the event is copied, we
-	 * guarantee that the request/response is in the same thread so this will always
-	 * be valid.
+	 * The response state is shared by copies of the event and survives coroutine suspension.
 	 * @param response response to set
 	 */
 	void set_queued_response(const std::string& response) const;

@@ -26,7 +26,6 @@
 # g++-12 or later
 # liboggz-dev
 # libmpg123-dev
-# dpp latest master with -DDPP_CORO=ON installed sytemwide
 
 cmake_minimum_required (VERSION 3.28)
 project(documentation_tests)
@@ -39,7 +38,13 @@ find_package(dpp REQUIRED)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DDPP_CORO -std=c++20 -pthread -O0 -fPIC -DFMT_HEADER_ONLY -Wall -Wextra -Wpedantic -Werror -Wno-unused-parameter -Wno-deprecated-declarations -Wno-unused-command-line-argument")
+# We only run this on Clang-CL atm.
+if (MSVC)
+	set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20 -O0 -DFMT_HEADER_ONLY -W3 -Wextra -Wpedantic -Werror -Wno-unused-parameter -Wno-deprecated-declarations -Wno-unused-command-line-argument")
+else()
+	set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++20 -pthread -O0 -fPIC -DFMT_HEADER_ONLY -Wall -Wextra -Wpedantic -Werror -Wno-unused-parameter -Wno-deprecated-declarations -Wno-unused-command-line-argument")
+endif()
+
 set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O0")
 
 set (CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -rdynamic")

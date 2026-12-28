@@ -113,9 +113,11 @@ void http_server_request::queue_handler() {
 		if (self->handler) {
 			self->handler(self.get());
 		}
-		/* Cleared before the write, so on_buffer_drained() on the socket thread sees it */
 		self->handler = {};
-		self->socket_write(self->get_response());
+		std::lock_guard lock(self->response_mutex);
+		if (!self->response_deferred) {
+			self->submit_response();
+		}
 	});
 }
 
@@ -215,7 +217,19 @@ bool http_server_request::handle_buffer(std::string &buffer)
 }
 
 void http_server_request::on_buffer_drained() {
-	if (state == HTTPS_DONE && status > 0 && !handler) {
+	/* TLS can report an empty buffer before any response has been written.
+	 * Do not take response_mutex in that case: socket_write() may be waiting
+	 * for the output mutex held by the caller of this callback.
+	 */
+	if (get_bytes_out() == 0) {
+		return;
+	}
+	bool submitted;
+	{
+		std::lock_guard lock(response_mutex);
+		submitted = response_submitted && status > 0;
+	}
+	if (submitted) {
 		this->close();
 	}
 }
@@ -256,7 +270,40 @@ uint16_t http_server_request::get_status() const {
 	return this->status;
 }
 
+void http_server_request::defer_response() {
+	std::lock_guard lock(response_mutex);
+	response_deferred = true;
+}
+
+bool http_server_request::submit_response() {
+	if (response_closed || response_submitted) {
+		return false;
+	}
+	socket_write(get_response());
+	response_submitted = true;
+	return true;
+}
+
+bool http_server_request::send_response() {
+	std::lock_guard lock(response_mutex);
+	return submit_response();
+}
+
 void http_server_request::one_second_timer() {
+	bool expired;
+	{
+		std::lock_guard lock(response_mutex);
+		expired = response_deferred && !response_submitted && time(nullptr) >= timeout;
+		if (expired) {
+			/* Prevent a deferred response from being queued while the socket closes. */
+			response_closed = true;
+		}
+	}
+	if (expired) {
+		timed_out = true;
+		this->close();
+		return;
+	}
 	if (!tcp_connect_done && time(nullptr) >= timeout) {
 		timed_out = true;
 		this->close();
@@ -281,6 +328,8 @@ std::string http_server_request::get_response() {
 }
 
 void http_server_request::close() {
+	std::lock_guard lock(response_mutex);
+	response_closed = true;
 	state = HTTPS_DONE;
 	/* Once closed, the request can be freed on the thread pool when its handler
 	 * finishes, so its timer must not fire again on the socket thread.
