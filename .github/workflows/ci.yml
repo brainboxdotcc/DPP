@@ -176,7 +176,6 @@ jobs:
       contents: write
     name: macOS ${{ matrix.cfg.arch }} (${{ matrix.cfg.cpp }}-${{ matrix.cfg.version }})
     runs-on: ${{ matrix.cfg.os }}
-    continue-on-error: true # GitHub is very low on mac runners, they keep causing fails, make this optional.
     strategy:
       fail-fast: false # Don't fail everything if one fails. We want to test each OS/Compiler individually
       matrix:
