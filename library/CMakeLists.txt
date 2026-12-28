@@ -273,7 +273,7 @@ foreach (fullmodname ${subdirlist})
 
 	if (NOT DPP_USE_EXTERNAL_JSON)
 		target_include_directories(${modname} PUBLIC
-			$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../nlohmann>
+			$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../libs/nlohmann>
 		)
 	endif()
 
@@ -487,7 +487,7 @@ if (NOT BUILD_SHARED_LIBS)
 
 	if (NOT DPP_USE_EXTERNAL_JSON)
 		target_include_directories(dppstatic PUBLIC
-			$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../nlohmann>
+			$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../libs/nlohmann>
 		)
 	endif()
 
@@ -590,7 +590,7 @@ if(DPP_INSTALL)
 		message("Library install directory at ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}")
 		install(DIRECTORY ../include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 		if (NOT DPP_USE_EXTERNAL_JSON)
-			install(DIRECTORY ../nlohmann/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+			install(DIRECTORY ../libs/nlohmann/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 		endif()
 		message("Include files install directory at ${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_INCLUDEDIR}")
 		install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} -DRUN_LDCONFIG=${RUN_LDCONFIG} -DLDCONFIG_EXECUTABLE=${LDCONFIG_EXECUTABLE} -P ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/PostInstall.cmake)")
@@ -601,7 +601,7 @@ if(DPP_INSTALL)
 		install(TARGETS dpp LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib)
 		install(DIRECTORY ../include/ DESTINATION ${CMAKE_INSTALL_PREFIX}/include)
 		if (NOT DPP_USE_EXTERNAL_JSON)
-			install(DIRECTORY ../nlohmann/ DESTINATION ${CMAKE_INSTALL_PREFIX}/include)
+			install(DIRECTORY ../libs/nlohmann/ DESTINATION ${CMAKE_INSTALL_PREFIX}/include)
 		endif()
 	endif()
 
