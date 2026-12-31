@@ -35,6 +35,7 @@
 #include <dpp/sysdep.h>
 #include <dpp/json.h>
 #include <zlib.h>
+#include <cstring>
 #include <iostream>
 
 namespace dpp {
@@ -222,43 +223,49 @@ etf_parser::~etf_parser() = default;
 
 
 uint8_t etf_parser::read_8_bits() {
-	if (offset + sizeof(uint8_t) > size) {
+	if (offset >= size) {
 		throw dpp::parse_exception(err_etf, "ETF: read_8_bits() past end of buffer");
 	}
-	auto val = *reinterpret_cast<const uint8_t*>(data + offset);
+	auto val = data[offset];
 	offset += sizeof(uint8_t);
 	return val;
 }
 
 uint16_t etf_parser::read_16_bits() {
-	if (offset + sizeof(uint16_t) > size) {
+	if (offset > size || size - offset < sizeof(uint16_t)) {
 		throw dpp::parse_exception(err_etf, "ETF: read_16_bits() past end of buffer");
 	}
-	uint16_t val = etf_byte_order_16(*reinterpret_cast<const uint16_t*>(data + offset));
+	uint16_t val;
+	std::memcpy(&val, data + offset, sizeof(val));
+	val = etf_byte_order_16(val);
 	offset += sizeof(uint16_t);
 	return val;
 }
 
 uint32_t etf_parser::read_32_bits() {
-	if (offset + sizeof(uint32_t) > size) {
+	if (offset > size || size - offset < sizeof(uint32_t)) {
 		throw dpp::parse_exception(err_etf, "ETF: read_32_bits() past end of buffer");
 	}
-	uint32_t val = etf_byte_order_32(*reinterpret_cast<const uint32_t*>(data + offset));
+	uint32_t val;
+	std::memcpy(&val, data + offset, sizeof(val));
+	val = etf_byte_order_32(val);
 	offset += sizeof(uint32_t);
 	return val;
 }
 
 uint64_t etf_parser::read_64_bits() {
-	if (offset + sizeof(uint64_t) > size) {
+	if (offset > size || size - offset < sizeof(uint64_t)) {
 		throw dpp::parse_exception(err_etf, "ETF: read_64_bits() past end of buffer");
 	}
-	uint64_t val = etf_byte_order_64(*reinterpret_cast<const uint64_t*>(data + offset));
+	uint64_t val;
+	std::memcpy(&val, data + offset, sizeof(val));
+	val = etf_byte_order_64(val);
 	offset += sizeof(val);
 	return val;
 }
 
 const char* etf_parser::read_string(uint32_t length) {
-	if (offset + length > size) {
+	if (offset > size || length > size - offset) {
 		return nullptr;
 	}
 
@@ -473,7 +480,7 @@ json etf_parser::decode_string() {
 json etf_parser::decode_string_as_list() {
 	const auto length = read_16_bits();
 	json array = json::array();
-	if (offset + length > size) {
+	if (offset > size || length > size - offset) {
 		throw dpp::parse_exception(err_etf, "String list past end of buffer");
 	}
 	for(uint16_t i = 0; i < length; ++i) {
