@@ -24,6 +24,7 @@
 #include <fstream>
 #include <algorithm>
 #include <stdlib.h>
+#include <charconv>
 #include <climits>
 #include <dpp/httpsclient.h>
 #include <dpp/utility.h>
@@ -199,7 +200,14 @@ bool https_client::handle_buffer(std::string &buffer)
 							}
 							auto it_cl = response_headers.find("content-length");
 							if ( it_cl != response_headers.end()) {
-								content_length = std::stoull(it_cl->second);
+								std::string length_text = it_cl->second;
+								length_text.erase(0, length_text.find_first_not_of(" \t"));
+								length_text.erase(length_text.find_last_not_of(" \t") + 1);
+								const auto [end, error] = std::from_chars(length_text.data(), length_text.data() + length_text.size(), content_length);
+								if (error != std::errc{} || end != length_text.data() + length_text.size()) {
+									keepalive = false;
+									return false;
+								}
 							} else {
 								content_length = ULLONG_MAX;
 							}
@@ -276,11 +284,17 @@ bool https_client::handle_buffer(std::string &buffer)
 					chunk_receive = 0;
 					std::string chunk_length_str = buffer.substr(0, buffer.find("\r\n"));
 					buffer.erase(0, buffer.find("\r\n") + 2);
-					try {
-						size_t index = 0;
-						chunk_size = std::stoi(chunk_length_str, &index, 16);
+					const auto extension = chunk_length_str.find(';');
+					if (extension != std::string::npos) {
+						chunk_length_str.resize(extension);
 					}
-					catch (const std::exception&) {
+					chunk_length_str.erase(chunk_length_str.find_last_not_of(" \t") + 1);
+					if (chunk_length_str.empty()) {
+						keepalive = false;
+						return false;
+					}
+					const auto [end, error] = std::from_chars(chunk_length_str.data(), chunk_length_str.data() + chunk_length_str.size(), chunk_size, 16);
+					if (error != std::errc{} || end != chunk_length_str.data() + chunk_length_str.size()) {
 						keepalive = false;
 						return false;
 					}
@@ -379,10 +393,19 @@ http_connect_info https_client::get_host_info(std::string url) {
 	size_t colon_pos = url.find(':');
 	if (colon_pos != std::string::npos) {
 		hci.hostname = url.substr(0, colon_pos);
-		hci.port = atoi(url.substr(colon_pos + 1, url.length()).c_str());
-		if (hci.port == 0) {
-			hci.port = 80;
+		const std::string port_text = url.substr(colon_pos + 1);
+		if (port_text.empty()) {
+			/* "host:" means the default port for the scheme */
+			return hci;
 		}
+		unsigned int parsed_port = 0;
+		const auto [end, error] = std::from_chars(port_text.data(), port_text.data() + port_text.size(), parsed_port);
+		if (error != std::errc{} || end != port_text.data() + port_text.size() || parsed_port == 0 || parsed_port > UINT16_MAX) {
+			hci.hostname.clear();
+			hci.port = 0;
+			return hci;
+		}
+		hci.port = static_cast<uint16_t>(parsed_port);
 	} else {
 		hci.hostname = url;
 	}

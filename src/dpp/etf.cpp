@@ -502,9 +502,10 @@ json etf_parser::decode_compressed() {
 	/* zlib takes this as the capacity of outBuffer and returns the number of bytes it actually wrote */
 	unsigned long destinationSize = uncompressedSize;
 	std::vector<uint8_t> outBuffer(uncompressedSize);
-	const int ret = uncompress((Bytef*)outBuffer.data(), &destinationSize, (const unsigned char*)(data + offset), (uLong)(size - offset));
+	unsigned long sourceSize = static_cast<unsigned long>(size - offset);
+	const int ret = uncompress2((Bytef*)outBuffer.data(), &destinationSize, (const unsigned char*)(data + offset), &sourceSize);
 
-	offset += destinationSize;
+	offset += sourceSize;
 	if (ret != Z_OK) {
 		throw dpp::parse_exception(err_etf, "ETF compressed value: decompresson error");
 	}

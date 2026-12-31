@@ -92,8 +92,10 @@ encryptor::result_code encryptor::encrypt(media_type this_media_type, uint32_t s
 	auto& ciphertext_bytes = frame_processor->get_ciphertext_bytes();
 
 	const auto& unencrypted_ranges = frame_processor->get_unencrypted_ranges();
-	auto ranges_size = unencrypted_ranges_size(unencrypted_ranges);
-
+	size_t ranges_size = 0;
+	for (const auto& range : unencrypted_ranges) {
+		ranges_size += leb128_size(range.offset) + leb128_size(range.size);
+	}
 	auto additional_data = make_array_view(unencrypted_bytes.data(), unencrypted_bytes.size());
 	auto plaintext_buffer = make_array_view(encrypted_bytes.data(), encrypted_bytes.size());
 	auto ciphertext_buffer = make_array_view(ciphertext_bytes.data(), ciphertext_bytes.size());
@@ -120,6 +122,15 @@ encryptor::result_code encryptor::encrypt(media_type this_media_type, uint32_t s
 		auto [curr_cryptor, truncatedNonce] = get_next_cryptor_and_nonce();
 
 		if (!curr_cryptor) {
+			result = result_code::rc_encryption_failure;
+			break;
+		}
+
+		/* Everything after the frame is written unchecked, so make sure up front that it fits
+		 * both the one byte supplemental size field and the caller's buffer.
+		 */
+		const size_t supplemental_size = SUPPLEMENTAL_BYTES + leb128_size(truncatedNonce) + ranges_size;
+		if (supplemental_size > std::numeric_limits<supplemental_bytes_size>::max() || frame_size + supplemental_size > encrypted_frame.size()) {
 			result = result_code::rc_encryption_failure;
 			break;
 		}

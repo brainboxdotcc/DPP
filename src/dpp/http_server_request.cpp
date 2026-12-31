@@ -24,6 +24,7 @@
 #include <fstream>
 #include <algorithm>
 #include <cstdlib>
+#include <charconv>
 #include <climits>
 #include <dpp/http_server_request.h>
 #include <dpp/utility.h>
@@ -98,6 +99,8 @@ uint64_t http_server_request::get_max_header_size() const {
 void http_server_request::generate_error(uint16_t error_code, const std::string& message) {
 	state = HTTPS_DONE;
 	if (!handler_queued) {
+		/* The request was rejected: don't let the user's handler see it or replace the error */
+		handler = {};
 		status = error_code;
 		response_body = message;
 		queue_handler();
@@ -186,7 +189,17 @@ bool http_server_request::handle_buffer(std::string &buffer)
 					}
 					auto it_cl = request_headers.find("content-length");
 					if ( it_cl != request_headers.end()) {
-						content_length = std::stoull(it_cl->second);
+						/* Optional whitespace around a header value is legal */
+						std::string length_text = it_cl->second;
+						length_text.erase(0, length_text.find_first_not_of(" \t"));
+						length_text.erase(length_text.find_last_not_of(" \t") + 1);
+						uint64_t parsed_length = 0;
+						auto [end, error] = std::from_chars(length_text.data(), length_text.data() + length_text.size(), parsed_length);
+						if (error != std::errc{} || end != length_text.data() + length_text.size()) {
+							generate_error(400, "Invalid Content-Length");
+							return true;
+						}
+						content_length = parsed_length;
 						if (content_length > get_max_post_size()) {
 							content_length = get_max_post_size();
 						}
