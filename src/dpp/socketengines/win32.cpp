@@ -128,7 +128,7 @@ private:
 		long events = FD_CLOSE;
 
 		if ((e.flags & WANT_READ) != 0) {
-			events |= FD_READ;
+			events |= FD_READ | FD_ACCEPT;
 		}
 		if ((e.flags & WANT_WRITE) != 0) {
 			events |= FD_WRITE;
@@ -208,7 +208,7 @@ private:
 					stats.writes++;
 					eh->on_write(fd, *eh);
 				}
-			} else if (network_event == FD_READ) {
+			} else if (network_event == FD_READ || network_event == FD_ACCEPT) {
 				if (eh->on_read) {
 					stats.reads++;
 					eh->on_read(fd, *eh);
