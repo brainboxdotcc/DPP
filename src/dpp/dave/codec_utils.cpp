@@ -325,7 +325,7 @@ bool process_frame_av1(outbound_frame_processor& processor, array_view<const uin
 
 		const auto obu_payload_index = i;
 
-		if (i + obu_payload_size > frame.size()) {
+		if (obu_payload_size > frame.size() - i) {
 			// Malformed frame
 			throw dpp::logic_exception("Malformed AV1 frame: payload overflows frame");
 		}
