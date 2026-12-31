@@ -173,6 +173,10 @@ void discord_voice_client::voice_courier_loop(discord_voice_client& client, cour
 						constexpr size_t nonce_size = sizeof(uint32_t);
 						/* Nonce is 4 byte at the end of payload with zero padding */
 						uint8_t nonce[24] = {0};
+						if (packet_size < nonce_size) {
+							d.parked_payloads.pop();
+							continue;
+						}
 						std::memcpy(nonce, buffer + packet_size - nonce_size, nonce_size);
 
 						/* Get the number of CSRC in header */
@@ -250,6 +254,10 @@ void discord_voice_client::voice_courier_loop(discord_voice_client& client, cour
 						uint8_t *opus_packet = decrypted;
 						if (ext_len > 0) {
 							/* Skip previously encrypted RTP Header Extension */
+							if (ext_len > opus_packet_len) {
+								d.parked_payloads.pop();
+								continue;
+							}
 							opus_packet += ext_len;
 							opus_packet_len -= ext_len;
 						}
