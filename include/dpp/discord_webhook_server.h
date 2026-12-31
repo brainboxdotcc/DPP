@@ -35,6 +35,10 @@ namespace dpp {
  * have a valid SSL certificate (not self signed) so in most
  * cases you should put this port behind a reverse proxy, e.g.
  * nginx, apache, etc.
+ * Signed requests are accepted only when their timestamp is within five
+ * minutes of the local clock. Duplicate interaction responses are cached
+ * in-process for as long as the request stays fresh. The cache is not shared
+ * between processes, so multi-process deployments need their own replay protection.
  */
 struct discord_webhook_server : public http_server {
 
